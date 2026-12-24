@@ -1,0 +1,48 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adaptivemind hook-ingest --source codex --event session_start --workspace ."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adaptivemind hook-ingest --source codex --event post_tool_use --workspace ."
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adaptivemind hook-ingest --source codex --event post_tool_use_failure --workspace ."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adaptivemind hook-ingest --source codex --event stop --workspace ."
+          }
+        ]
+      }
+    ]
+  }
+}

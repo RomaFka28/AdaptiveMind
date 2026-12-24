@@ -1,0 +1,19 @@
+[package]
+name = "adaptivemind-providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LLM and embedding provider abstractions for AdaptiveMind (deterministic NoOp/LocalHash by default, optional Ollama/OpenAI-compatible HTTP)."
+
+[dependencies]
+adaptivemind-core.workspace = true
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+
+[features]
+default = []
+# Opt-in ONNX Runtime local embeddings via fastembed. Kept disabled by default so builds stay fast and never auto-download models.
+local-onnx = []

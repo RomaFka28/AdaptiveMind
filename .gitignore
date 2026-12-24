@@ -1,0 +1,9 @@
+/target/
+*.db
+*.db-wal
+*.db-shm
+.adaptivemind/
+adapters/opencode/node_modules/
+adapters/opencode/dist/
+.DS_Store
+Thumbs.db

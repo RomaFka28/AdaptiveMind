@@ -1,0 +1,11 @@
+{
+  "name": "@adaptivemind/opencode-plugin",
+  "version": "0.1.0",
+  "description": "OpenCode TypeScript plugin adapter for AdaptiveMind continual learning and world modeling.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

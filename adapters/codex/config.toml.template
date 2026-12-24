@@ -1,0 +1,6 @@
+# AdaptiveMind MCP Server configuration for OpenAI Codex CLI & Codex Desktop
+# Location: .codex/config.toml (project) or ~/.codex/config.toml (global)
+
+[mcp_servers.adaptivemind]
+command = "adaptivemind"
+args = ["mcp", "--workspace", "."]
