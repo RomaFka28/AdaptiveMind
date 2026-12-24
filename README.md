@@ -45,6 +45,24 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams and ADRs, and [doc
 
 ## Quick Start
 
+### 1-Command Install (No Rust Required)
+
+Downloads the prebuilt binary from [GitHub Releases](https://github.com/RomaFka28/AdaptiveMind/releases/tag/v0.1.0), adds `adaptivemind` to `PATH`, and automatically installs the **Antigravity plugin** (`plugin/` — MCP server + `always_on` SWM rule + skill as one toggleable bundle):
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/RomaFka28/AdaptiveMind/main/scripts/install.ps1 | iex
+```
+
+**macOS / Linux:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/RomaFka28/AdaptiveMind/main/scripts/install.sh | bash
+```
+
+Optional flags: `-Codex` / `--codex`, `-OpenCode` / `--opencode`, `-SkipPlugin` / `--skip-plugin`.
+
 ### Build from source
 
 ```bash

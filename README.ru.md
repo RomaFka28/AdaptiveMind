@@ -27,6 +27,26 @@ AdaptiveMind — локальная, независимая от поставщ�
 
 ## Быстрый старт
 
+### Установка в 1 команду (без Rust)
+
+Скрипт скачивает готовый бинарник из [GitHub Releases](https://github.com/RomaFka28/AdaptiveMind/releases/tag/v0.1.0), добавляет `adaptivemind` в `PATH` и автоматически устанавливает **плагин Antigravity** (`plugin/` — MCP-сервер + правило `always_on` + skill как единый модуль):
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/RomaFka28/AdaptiveMind/main/scripts/install.ps1 | iex
+```
+
+**macOS / Linux:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/RomaFka28/AdaptiveMind/main/scripts/install.sh | bash
+```
+
+Дополнительные флаги: `-Codex` / `--codex`, `-OpenCode` / `--opencode`, `-SkipPlugin` / `--skip-plugin`.
+
+### Сборка из исходников
+
 ```bash
 # Сборка release-версии
 cargo build --release
