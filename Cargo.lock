@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "adaptivemind-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "adaptivemind-core",
  "adaptivemind-mcp",
@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "adaptivemind-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "chrono",
@@ -42,7 +42,7 @@ dependencies = [
 
 [[package]]
 name = "adaptivemind-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "adaptivemind-core",
  "adaptivemind-providers",
@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "adaptivemind-providers"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "adaptivemind-core",
  "blake3",

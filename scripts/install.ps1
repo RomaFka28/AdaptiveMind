@@ -1,8 +1,10 @@
 param(
     [string]$Version = "latest",
     [string]$InstallDir = "$env:LOCALAPPDATA\AdaptiveMind\bin",
+    [switch]$SkipPath,
     [switch]$SkipPlugin,
     [switch]$Codex,
+    [switch]$SkipCodex,
     [switch]$OpenCode
 )
 
@@ -24,6 +26,13 @@ try {
     $ZipPath = Join-Path $TempDir $AssetName
     $ExtractDir = Join-Path $TempDir "extract"
     Invoke-WebRequest -Uri $DownloadUrl -OutFile $ZipPath -UseBasicParsing
+    $Checksums = Join-Path $TempDir "checksums.txt"
+    Invoke-WebRequest -Uri ($DownloadUrl -replace '/[^/]+$', '/checksums.txt') -OutFile $Checksums -UseBasicParsing
+    $Pattern = '^([a-fA-F0-9]{64})  ' + [regex]::Escape($AssetName) + '$'
+    $Entries = @(Get-Content -LiteralPath $Checksums | Where-Object { $_ -match $Pattern })
+    if ($Entries.Count -ne 1 -or $Entries[0].Substring(0,64) -ne (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash) {
+        throw "SHA-256 verification failed for $AssetName"
+    }
     Expand-Archive -Path $ZipPath -DestinationPath $ExtractDir -Force
 
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
@@ -46,55 +55,26 @@ try {
     if ($UserPath) {
         $PathEntries = $UserPath -split ";" | Where-Object { $_ -ne "" }
     }
-    if ($PathEntries -notcontains $InstallDir) {
+    if (-not $SkipPath -and $PathEntries -notcontains $InstallDir) {
         $NewPath = (@($PathEntries) + $InstallDir) -join ";"
         [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
         $env:Path = "$env:Path;$InstallDir"
         Write-Host "==> Added $InstallDir to your User PATH (restart open terminals to pick it up)." -ForegroundColor Green
     }
 
-    # Install Antigravity plugin bundle if Antigravity config exists.
-    $AgyConfigDir = Join-Path $env:USERPROFILE ".gemini\config"
-    $PluginSrc = Join-Path $ExtractDir "plugin"
-    if (-not $SkipPlugin -and (Test-Path $AgyConfigDir) -and (Test-Path $PluginSrc)) {
-        $PluginDst = Join-Path $AgyConfigDir "plugins\adaptivemind"
-        New-Item -ItemType Directory -Force -Path $PluginDst | Out-Null
-
-        $StandaloneMcp = Join-Path $AgyConfigDir "mcp_config.json"
-        $HasStandaloneServer = $false
-        if (Test-Path $StandaloneMcp) {
-            try {
-                $McpJson = Get-Content -Path $StandaloneMcp -Raw | ConvertFrom-Json
-                if ($McpJson.mcpServers -and $McpJson.mcpServers.PSObject.Properties.Name -contains "adaptivemind") {
-                    $HasStandaloneServer = $true
-                }
-            } catch {}
-        }
-
-        Copy-Item -Path (Join-Path $PluginSrc "*") -Destination $PluginDst -Recurse -Force
-        if ($HasStandaloneServer) {
-            $PluginMcp = Join-Path $PluginDst "mcp_config.json"
-            if (Test-Path $PluginMcp) { Remove-Item $PluginMcp -Force }
-            Write-Host "==> Installed AdaptiveMind plugin to $PluginDst" -ForegroundColor Green
-            Write-Host "    Note: skipped plugin/mcp_config.json because your standalone mcp_config.json already defines 'adaptivemind'." -ForegroundColor Yellow
-        } else {
-            Write-Host "==> Installed AdaptiveMind plugin (with MCP + rule + skill) to $PluginDst" -ForegroundColor Green
+    & $ExeDst check-mcp
+    if ($LASTEXITCODE -ne 0) { throw "AdaptiveMind MCP check failed" }
+    $Targets = @()
+    if (-not $SkipCodex) { $Targets += "codex" }
+    if (-not $SkipPlugin) { $Targets += "antigravity" }
+    if ($OpenCode) { $Targets += "opencode" }
+    foreach ($Mode in "--dry-run", "--yes") {
+        foreach ($Target in $Targets) {
+            & $ExeDst install --target $Target --scope global $Mode
+            if ($LASTEXITCODE -ne 0) { throw "Failed to configure $Target" }
         }
     }
-
-    if ($Codex) {
-        Write-Host "==> Configuring Codex integration..." -ForegroundColor Cyan
-        & $ExeDst install --target codex --scope global --yes
-    }
-    if ($OpenCode) {
-        Write-Host "==> Configuring OpenCode integration..." -ForegroundColor Cyan
-        & $ExeDst install --target opencode --scope global --yes
-    }
-
-    Write-Host ""
-    Write-Host "AdaptiveMind installed! Quick check:" -ForegroundColor Green
-    Write-Host "  adaptivemind stats --global-db"
-    Write-Host "  adaptivemind projects --global-db"
+    Write-Host "AdaptiveMind installed. Restart your clients and review MCP and hook permissions." -ForegroundColor Green
 } finally {
     Remove-Item -Path $TempDir -Recurse -Force -ErrorAction SilentlyContinue
 }

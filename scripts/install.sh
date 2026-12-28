@@ -5,12 +5,13 @@ REPO="RomaFka28/AdaptiveMind"
 VERSION="${ADAPTIVEMIND_VERSION:-latest}"
 INSTALL_DIR="${ADAPTIVEMIND_INSTALL_DIR:-$HOME/.local/bin}"
 SKIP_PLUGIN=0
-INSTALL_CODEX=0
+INSTALL_CODEX=1
 INSTALL_OPENCODE=0
 
 for arg in "$@"; do
   case "$arg" in
     --skip-plugin) SKIP_PLUGIN=1 ;;
+    --skip-codex) INSTALL_CODEX=0 ;;
     --codex) INSTALL_CODEX=1 ;;
     --opencode) INSTALL_OPENCODE=1 ;;
     --version=*) VERSION="${arg#*=}" ;;
@@ -45,6 +46,17 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 echo "==> Downloading AdaptiveMind ($VERSION) from $URL ..."
 curl -fsSL "$URL" -o "$TMP_DIR/$ASSET"
+curl -fsSL "${URL%/*}/checksums.txt" -o "$TMP_DIR/checksums.txt"
+expected="$(awk -v asset="$ASSET" '$2 == asset {print $1}' "$TMP_DIR/checksums.txt")"
+if command -v sha256sum >/dev/null 2>&1; then
+  actual="$(sha256sum "$TMP_DIR/$ASSET")"
+else
+  actual="$(shasum -a 256 "$TMP_DIR/$ASSET")"
+fi
+if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || "$expected" != "${actual%% *}" ]]; then
+  echo "SHA-256 verification failed for $ASSET" >&2
+  exit 1
+fi
 mkdir -p "$TMP_DIR/extract" "$INSTALL_DIR"
 tar -xzf "$TMP_DIR/$ASSET" -C "$TMP_DIR/extract"
 
@@ -58,29 +70,18 @@ case ":$PATH:" in
     ;;
 esac
 
-AGY_CONFIG_DIR="$HOME/.gemini/config"
-if [ "$SKIP_PLUGIN" -eq 0 ] && [ -d "$AGY_CONFIG_DIR" ] && [ -d "$TMP_DIR/extract/plugin" ]; then
-  PLUGIN_DST="$AGY_CONFIG_DIR/plugins/adaptivemind"
-  mkdir -p "$PLUGIN_DST"
-  cp -R "$TMP_DIR/extract/plugin/." "$PLUGIN_DST/"
-
-  if [ -f "$AGY_CONFIG_DIR/mcp_config.json" ] && grep -q '"adaptivemind"' "$AGY_CONFIG_DIR/mcp_config.json"; then
-    rm -f "$PLUGIN_DST/mcp_config.json"
-    echo "==> Installed AdaptiveMind plugin to $PLUGIN_DST"
-    echo "    Note: skipped plugin/mcp_config.json because your standalone mcp_config.json already defines 'adaptivemind'."
-  else
-    echo "==> Installed AdaptiveMind plugin (with MCP + rule + skill) to $PLUGIN_DST"
+bin="$INSTALL_DIR/adaptivemind"
+"$bin" check-mcp
+for mode in --dry-run --yes; do
+  if [ "$INSTALL_CODEX" -eq 1 ]; then
+    "$bin" install --target codex --scope global "$mode"
   fi
-fi
+  if [ "$SKIP_PLUGIN" -eq 0 ]; then
+    "$bin" install --target antigravity --scope global "$mode"
+  fi
+  if [ "$INSTALL_OPENCODE" -eq 1 ]; then
+    "$bin" install --target opencode --scope global "$mode"
+  fi
+done
 
-if [ "$INSTALL_CODEX" -eq 1 ]; then
-  "$INSTALL_DIR/adaptivemind" install --target codex --scope global --yes
-fi
-if [ "$INSTALL_OPENCODE" -eq 1 ]; then
-  "$INSTALL_DIR/adaptivemind" install --target opencode --scope global --yes
-fi
-
-echo ""
-echo "AdaptiveMind installed! Quick check:"
-echo "  adaptivemind stats --global-db"
-echo "  adaptivemind projects --global-db"
+echo "AdaptiveMind installed. Restart your clients and review MCP and hook permissions."

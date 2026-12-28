@@ -1,3 +1,4 @@
+mod desktop;
 use adaptivemind_core::benchmark::run_comparative_benchmark;
 use adaptivemind_core::config::AdaptiveMindConfig;
 use adaptivemind_core::consolidation::ConsolidationEngine;
@@ -76,6 +77,8 @@ enum Commands {
         #[arg(long)]
         yes: bool,
     },
+    /// Verify MCP initialization and tool discovery using the shared database
+    CheckMcp,
     /// Check SQLite integrity, FTS5, config, git, and security settings
     Doctor,
     /// Show workspace initialization status and high-level counts
@@ -285,16 +288,39 @@ async fn run(cli: Cli) -> Result<()> {
             let mut actions = Vec::new();
 
             if target == "codex" || target == "all" {
-                let codex_dir = base.join(".codex");
+                let codex_dir = desktop::codex_dir(&base, &scope, config_home.is_some());
                 let cfg_file = codex_dir.join("config.toml");
+                let shared = scope == "global";
+                let args = if shared {
+                    vec!["mcp".to_owned(), "--global-db".to_owned()]
+                } else {
+                    vec![
+                        "mcp".to_owned(),
+                        "--workspace".to_owned(),
+                        clean_display_path(&root),
+                    ]
+                };
                 let snippet = format!(
-                    "\n# BEGIN ADAPTIVEMIND\n[mcp_servers.adaptivemind]\ncommand = \"{bin}\"\nargs = [\"mcp\", \"--workspace\", \"{}\"]\n# END ADAPTIVEMIND\n",
-                    root.to_string_lossy().replace('\\', "/")
+                    "\n# BEGIN ADAPTIVEMIND\n[mcp_servers.adaptivemind]\ncommand = {}\nargs = {}\n# END ADAPTIVEMIND\n",
+                    serde_json::to_string(&bin)?,serde_json::to_string(&args)?
                 );
-                actions.push(apply_managed_block(&cfg_file, &snippet, dry_run)?);
-
                 let hooks_file = codex_dir.join("hooks.json");
-                actions.push(merge_codex_hooks(&hooks_file, &bin, &root, dry_run)?);
+                if hooks_file.exists() {
+                    serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(
+                        &fs::read(&hooks_file)?,
+                    )?;
+                }
+                actions.push(apply_managed_block(&cfg_file, &snippet, dry_run)?);
+                if shared {
+                    actions.push(desktop::skill(&base, dry_run)?);
+                }
+                actions.push(merge_codex_hooks(
+                    &hooks_file,
+                    &bin,
+                    &root,
+                    shared,
+                    dry_run,
+                )?);
             }
 
             if target == "opencode" || target == "all" {
@@ -327,17 +353,21 @@ async fn run(cli: Cli) -> Result<()> {
             }
 
             if target == "antigravity" || target == "all" {
-                let ag_dir = base.join(".antigravity");
-                let ag_file = ag_dir.join("adaptivemind-mcp.json");
-                let ag_json = serde_json::json!({
-                    "mcpServers": {
-                        "adaptivemind": {
-                            "command": bin,
-                            "args": ["mcp", "--workspace", root.to_string_lossy().replace('\\', "/")]
+                if scope == "global" {
+                    actions.extend(desktop::antigravity(&base, &bin, dry_run)?);
+                } else {
+                    let ag_dir = base.join(".antigravity");
+                    let ag_file = ag_dir.join("adaptivemind-mcp.json");
+                    let ag_json = serde_json::json!({
+                        "mcpServers": {
+                            "adaptivemind": {
+                                "command": bin,
+                                "args": ["mcp", "--workspace", root.to_string_lossy().replace('\\', "/")]
+                            }
                         }
-                    }
-                });
-                actions.push(write_json_with_backup(&ag_file, &ag_json, dry_run)?);
+                    });
+                    actions.push(write_json_with_backup(&ag_file, &ag_json, dry_run)?);
+                }
             }
 
             print_output(
@@ -358,7 +388,11 @@ async fn run(cli: Cli) -> Result<()> {
             let base = resolve_adapter_base(&root, &scope, config_home.as_deref())?;
             let mut actions = Vec::new();
             if target == "codex" || target == "all" {
-                let cfg_file = base.join(".codex").join("config.toml");
+                let dir = desktop::codex_dir(&base, &scope, config_home.is_some());
+                let cfg_file = dir.join("config.toml");
+                if scope == "global" {
+                    desktop::remove_skill(&base)?;
+                }
                 if cfg_file.exists() {
                     let bak = backup_file(&cfg_file)?;
                     let raw = fs::read_to_string(&cfg_file)?;
@@ -370,7 +404,7 @@ async fn run(cli: Cli) -> Result<()> {
                         bak.display()
                     ));
                 }
-                let hooks_file = base.join(".codex").join("hooks.json");
+                let hooks_file = dir.join("hooks.json");
                 if hooks_file.exists() {
                     actions.push(strip_codex_hooks(&hooks_file)?);
                 }
@@ -399,6 +433,9 @@ async fn run(cli: Cli) -> Result<()> {
                 }
             }
             if target == "antigravity" || target == "all" {
+                if scope == "global" {
+                    desktop::remove_plugin(&base)?;
+                }
                 let ag_file = base.join(".antigravity").join("adaptivemind-mcp.json");
                 if ag_file.exists() {
                     let bak = backup_file(&ag_file)?;
@@ -485,6 +522,7 @@ async fn run(cli: Cli) -> Result<()> {
                 ),
             );
         }
+        Commands::CheckMcp => desktop::check_mcp()?,
         Commands::Mcp => {
             let cfg = AdaptiveMindConfig::load_or_default(&root)?;
             let effective_db_path = resolve_db_path(global_db, db_path.as_deref(), &cfg)?;
@@ -952,7 +990,9 @@ async fn run(cli: Cli) -> Result<()> {
 
             // Graceful best-effort ingest so hooks never break host agents.
             if let Ok(cfg) = AdaptiveMindConfig::load_or_default(&root) {
-                if let Ok(storage) = Storage::open(&cfg.storage.db_path) {
+                if let Ok(storage) = resolve_db_path(global_db, db_path.as_deref(), &cfg)
+                    .and_then(|path| Storage::open(&path).map_err(Into::into))
+                {
                     if let Ok(proj) = storage.ensure_project(
                         root.file_name()
                             .and_then(|n| n.to_str())
@@ -1072,26 +1112,33 @@ fn resolve_adapter_base(root: &Path, scope: &str, config_home: Option<&Path>) ->
 }
 
 fn backup_file(path: &Path) -> Result<PathBuf> {
-    let ts = Utc::now().format("%Y%m%dT%H%M%SZ");
+    let ts = Utc::now().format("%Y%m%dT%H%M%S%fZ");
     let bak = path.with_extension(format!("bak.{ts}"));
     fs::copy(path, &bak).with_context(|| format!("failed to backup {}", path.display()))?;
     Ok(bak)
 }
 
 fn apply_managed_block(path: &Path, snippet: &str, dry_run: bool) -> Result<String> {
-    if dry_run {
-        return Ok(format!("[dry-run] Would update {}", path.display()));
-    }
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
     let existing = if path.exists() {
-        let _ = backup_file(path)?;
         fs::read_to_string(path)?
     } else {
         String::new()
     };
     let updated = format!("{}{}", strip_managed_block(&existing).trim_end(), snippet);
+    toml::from_str::<toml::Table>(&updated)
+        .with_context(|| format!("invalid or conflicting MCP config in {}", path.display()))?;
+    if dry_run {
+        return Ok(format!("[dry-run] Would update {}", path.display()));
+    }
+    if existing == updated {
+        return Ok(format!("Already configured {}", path.display()));
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if path.exists() {
+        backup_file(path)?;
+    }
     fs::write(path, updated)?;
     Ok(format!(
         "Updated {} (backup created if pre-existing)",
@@ -1128,7 +1175,13 @@ fn is_adaptivemind_hook_entry(entry: &serde_json::Value) -> bool {
         .unwrap_or(false)
 }
 
-fn merge_codex_hooks(path: &Path, bin: &str, root: &Path, dry_run: bool) -> Result<String> {
+fn merge_codex_hooks(
+    path: &Path,
+    bin: &str,
+    root: &Path,
+    shared: bool,
+    dry_run: bool,
+) -> Result<String> {
     if dry_run {
         return Ok(format!(
             "[dry-run] Would deep-merge hooks in {}",
@@ -1146,7 +1199,11 @@ fn merge_codex_hooks(path: &Path, bin: &str, root: &Path, dry_run: bool) -> Resu
         serde_json::json!({})
     };
 
-    let root_norm = clean_display_path(root);
+    let flags = if shared {
+        "--global-db".to_string()
+    } else {
+        format!("--workspace \"{}\"", clean_display_path(root))
+    };
     let desired = [
         ("PostToolUse", "post_tool_use"),
         ("PostToolUseFailure", "post_tool_use_failure"),
@@ -1168,7 +1225,7 @@ fn merge_codex_hooks(path: &Path, bin: &str, root: &Path, dry_run: bool) -> Resu
                         "matcher": "*",
                         "hooks": [{
                             "type": "command",
-                            "command": format!("\"{bin}\" hook-ingest --source codex --event {event_arg} --workspace \"{root_norm}\"")
+                            "command": format!("\"{bin}\" hook-ingest --source codex --event {event_arg} {flags}")
                         }]
                     }));
                 }

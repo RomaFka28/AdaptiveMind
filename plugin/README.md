@@ -16,11 +16,11 @@ irm https://raw.githubusercontent.com/RomaFka28/AdaptiveMind/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/RomaFka28/AdaptiveMind/main/scripts/install.sh | bash
 ```
 
-Both installers download the prebuilt `adaptivemind` binary from GitHub Releases (no Rust toolchain required), add it to `PATH`, and install this plugin bundle into Antigravity's plugins directory if present.
+The installers verify the release archive with SHA-256, install the binary and configure **Codex and Antigravity** for the current user. No Rust toolchain is required.
 
 ## What's Inside
 
-- `plugin.json` — plugin manifest (`adaptivemind`, `v0.1.0`)
+- `plugin.json` — plugin manifest (`adaptivemind`, `v0.1.1`)
 - `mcp_config.json` — STDIO MCP server (`adaptivemind mcp --global-db`)
 - `rules/AGENTS.md` — concise SWM continual-learning workflow rule
 - `skills/adaptivemind/SKILL.md` — tool & maintenance reference skill

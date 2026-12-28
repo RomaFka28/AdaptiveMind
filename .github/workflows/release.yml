@@ -9,7 +9,7 @@ on:
       tag:
         description: "Release tag to build and attach assets to"
         required: true
-        default: "v0.1.0"
+        default: "v0.1.1"
         type: string
 
 permissions:
@@ -56,6 +56,10 @@ jobs:
 
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Test installer with isolated profiles and local archives
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo test --release --locked --target ${{ matrix.target }} -p adaptivemind-cli --test global_install
 
       - name: Package release archive (Unix)
         if: runner.os != 'Windows'
@@ -115,6 +119,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "${{ github.repository }}" --title "AdaptiveMind $TAG" --generate-notes
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "AdaptiveMind $TAG" --generate-notes --verify-tag artifacts/*
+          else
+            gh release upload "$TAG" artifacts/* --repo "${{ github.repository }}" --clobber
           fi
-          gh release upload "$TAG" artifacts/* --repo "${{ github.repository }}" --clobber

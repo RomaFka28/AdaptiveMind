@@ -1,7 +1,7 @@
 # AdaptiveMind
 
 [![CI](https://github.com/RomaFka28/AdaptiveMind/actions/workflows/ci.yml/badge.svg)](https://github.com/RomaFka28/AdaptiveMind/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/RomaFka28/AdaptiveMind)](https://github.com/RomaFka28/AdaptiveMind/releases/tag/v0.1.0)
+[![Release](https://img.shields.io/github/v/release/RomaFka28/AdaptiveMind)](https://github.com/RomaFka28/AdaptiveMind/releases/latest)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
 
@@ -29,7 +29,7 @@ AdaptiveMind — локальная, независимая от поставщ�
 
 ### Установка в 1 команду (без Rust)
 
-Скрипт скачивает готовый бинарник из [GitHub Releases](https://github.com/RomaFka28/AdaptiveMind/releases/tag/v0.1.0), добавляет `adaptivemind` в `PATH` и автоматически устанавливает **плагин Antigravity** (`plugin/` — MCP-сервер + правило `always_on` + skill как единый модуль):
+Скрипт скачивает архив, проверяет SHA-256 и настраивает **Codex и Antigravity** для текущего пользователя. Rust не нужен.
 
 **Windows (PowerShell):**
 
@@ -43,7 +43,13 @@ irm https://raw.githubusercontent.com/RomaFka28/AdaptiveMind/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/RomaFka28/AdaptiveMind/main/scripts/install.sh | bash
 ```
 
-Дополнительные флаги: `-Codex` / `--codex`, `-OpenCode` / `--opencode`, `-SkipPlugin` / `--skip-plugin`.
+Перезапустите оба клиента, проверьте разрешения MCP и подтвердите хуки Codex через `/hooks`, если потребуется. Команда `adaptivemind check-mcp` проверяет запуск сервера и список инструментов. В Linux и macOS при необходимости добавьте `~/.local/bin` в PATH.
+
+Оба клиента используют абсолютный путь к программе и `mcp --global-db`. Передавайте абсолютный `workspace_path` активного проекта. База находится в `~/.adaptivemind/adaptivemind.db`. Локальные базы не переносятся. Настройки проекта могут переопределять глобальные.
+
+Codex получает запись MCP, хуки и навык в `~/.agents/skills/adaptivemind`. Плагин Antigravity устанавливается в `~/.gemini/config/plugins/adaptivemind`. Если сервер уже задан в `~/.gemini/config/mcp_config.json`, установщик обновляет его без дублирования. Перед изменением существующих файлов создаются резервные копии.
+
+Для сохранённого скрипта доступны `-SkipCodex` / `--skip-codex`, `-SkipPlugin` / `--skip-plugin` и `-OpenCode` / `--opencode`.
 
 ### Сборка из исходников
 

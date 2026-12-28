@@ -2,7 +2,7 @@
   "name": "adaptivemind",
   "displayName": "AdaptiveMind",
   "description": "Local continual learning & symbolic world model for AI coding agents: remembers pitfalls, extracts CI reward criteria, predicts command failures, and mines reusable skills at zero LLM cost.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "RomaFka28",
     "url": "https://github.com/RomaFka28"
